@@ -180,6 +180,34 @@ test('Windows cmd /c npx launcher is not a shell lead but is still pinned-checke
   assert.ok(rules.has('MCP-CFG-002'));
 });
 
+test('Go mcp-go servers: flags sh/bash -c with dynamic command, ignores safe exec.Command', () => {
+  assert.ok(vuln.leads.some((l) => l.rule === 'MCP-SRV-001' && l.file === 'go_server/main.go'));
+
+  const dir = path.join(tmp, 'go_cases');
+  write(dir, 'srv.go', [
+    'package main',
+    'import ("context"; "fmt"; "os/exec"; "github.com/mark3labs/mcp-go/mcp")',
+    'func run(ctx context.Context, req mcp.CallToolRequest) {',
+    '  branch := req.GetString("branch", "")',
+    '  _ = exec.Command("bash", "-c", "git status " + branch)',
+    '  _ = exec.CommandContext(ctx, "sh", "-c", fmt.Sprintf("id %s", branch))',
+    '  cmd := fmt.Sprintf("echo %s", branch)',
+    '  _ = exec.Command("sh", "-c", cmd)',
+    '  _ = exec.Command("sh", "-c", "echo static")',
+    '  _ = exec.Command("git", "status", "--", branch)',
+    '}',
+  ].join('\n'));
+  write(dir, 'non_mcp.go', [
+    'package main',
+    'import ("fmt"; "os/exec")',
+    'func helper(arg string) { _ = exec.Command("sh", "-c", fmt.Sprintf("echo %s", arg)) }',
+  ].join('\n'));
+  const r = scanProject(dir);
+  const goLeads = r.leads.filter((l) => l.file === 'srv.go' && l.rule === 'MCP-SRV-001');
+  assert.deepStrictEqual(goLeads.map((l) => l.line), [5, 6, 8]);
+  assert.ok(!r.leads.some((l) => l.file === 'non_mcp.go'));
+});
+
 test('~/.claude.json per-project servers and --user-config', () => {
   const home = path.join(tmp, 'home');
   write(home, '.claude.json', JSON.stringify({ projects: { '/work/app': { mcpServers: { db: { command: 'npx', args: ['-y', 'some-db-mcp'] } } } } }));

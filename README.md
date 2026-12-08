@@ -191,8 +191,8 @@ GitHub code scanning.
 | `MCP-CFG-006` | Filesystem server with `/`, `~` or a whole drive as its root | medium |
 | `MCP-CFG-007` | `mcp-remote` 0.0.5–0.1.15 (CVE-2025-6514) | critical |
 | `MCP-CFG-008` | Secret passed as a command-line argument | medium |
-| **MCP server code** | TypeScript/JavaScript (`@modelcontextprotocol/sdk`) and Python (`mcp`, FastMCP) | |
-| `MCP-SRV-001` | Shell command built from tool input (`exec` with template strings, `shell=True`) | high |
+| **MCP server code** | TypeScript/JavaScript (`@modelcontextprotocol/sdk`), Python (`mcp`, FastMCP), and Go (`mcp-go`) | |
+| `MCP-SRV-001` | Shell command built from tool input (`exec` with template strings, `shell=True`, `exec.Command("sh", "-c", ...)`) | high |
 | `MCP-SRV-002` | Tool description or prompt with hidden instructions (`<IMPORTANT>`, override, concealment, reading `~/.ssh` / `.env`) | high |
 | `MCP-SRV-003` | File path from tool input without a containment check | medium |
 | `MCP-SRV-004` | URL from tool input fetched without host allowlist / private-IP check (SSRF) | medium |
@@ -255,7 +255,7 @@ test folders (use `--include-tests` to include them), and finds every MCP packag
 dependencies.
 
 **Does it check Go or Rust servers?** Configs, rules files and settings: yes. Server source
-rules currently cover TypeScript/JavaScript and Python. Go and Rust rules are on the roadmap.
+rules cover TypeScript/JavaScript, Python, and Go (`mcp-go` `exec.Command` shell invocation). More Go rules and Rust are on the roadmap.
 
 **Is the CVE check up to date?** It flags `mcp-remote` below 0.1.16 (CVE-2025-6514). New
 advisories are added as rules; PRs welcome.

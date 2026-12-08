@@ -32,7 +32,7 @@ const SKIP_DIRS = new Set([
   'coverage', '.dart_tool', 'Pods', '.gradle', '.idea', '.turbo', '.cache', 'site-packages',
 ]);
 const TEST_DIRS = new Set(['test', 'tests', '__tests__', 'fixtures', '__fixtures__', 'spec', 'e2e', 'testdata', 'evals', 'benchmarks', 'benchmark']);
-const SOURCE_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.py']);
+const SOURCE_EXT = new Set(['.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.py', '.go']);
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_FILES = 25000;
 
@@ -649,8 +649,8 @@ function analyzeInstructions(scan, file, text) {
 
 // ─── MCP server source ───────────────────────────────────────────────────────
 
-const MCP_MARKERS = /@modelcontextprotocol\/sdk|from\s+mcp(\.server[\w.]*)?\s+import|^\s*import\s+mcp\b|\bFastMCP\b|\bnew\s+McpServer\s*\(|\bMcpServer\s*\(|\bserver\.(tool|registerTool|setRequestHandler)\s*\(|\bmcp\.tool\s*\(|@mcp\.(tool|resource|prompt)\b|from\s+fastmcp\s+import/m;
-const TOOL_REGISTRATION = /\b(?:server|mcp|app)\.(?:tool|registerTool|resource|prompt)\s*\(|@\w+\.(?:tool|resource|prompt)\b|\bregisterTool\s*\(|setRequestHandler\s*\(\s*CallToolRequestSchema/;
+const MCP_MARKERS = /@modelcontextprotocol\/sdk|from\s+mcp(\.server[\w.]*)?\s+import|^\s*import\s+mcp\b|\bFastMCP\b|\bnew\s+McpServer\s*\(|\bMcpServer\s*\(|\bserver\.(tool|registerTool|setRequestHandler)\s*\(|\bmcp\.tool\s*\(|@mcp\.(tool|resource|prompt)\b|from\s+fastmcp\s+import|github\.com\/mark3labs\/mcp-go/m;
+const TOOL_REGISTRATION = /\b(?:server|mcp|app)\.(?:tool|registerTool|resource|prompt)\s*\(|@\w+\.(?:tool|resource|prompt)\b|\bregisterTool\s*\(|setRequestHandler\s*\(\s*CallToolRequestSchema|\b\w+\.AddTool\s*\(/;
 const FILE_ARG = /^\s*(?:args|params|input|arguments|request\.params(?:\.arguments)?|req\.body|payload|data|opts|options)\s*(?:\.|\[\s*['"])\s*(?:file_?path|filePath|path|filename|fileName|file|target|dir|directory|dest|destination|src|source|name)\b|^\s*(?:file_?path|filePath|filename|fileName|target_?path|targetPath|user_?path|relative_?path|dest_?path)\b/;
 const URL_ARG = /^\s*(?:args|params|input|arguments|request\.params(?:\.arguments)?|req\.body|payload|data)\s*(?:\.|\[\s*['"])\s*(?:url|uri|href|link|endpoint|target|address)\b|^\s*(?:url|uri|target_?url|targetUrl|endpoint|link|href)\b\s*[,)]/i;
 
@@ -663,6 +663,32 @@ function callArgs(text, openIdx) {
     else if (c === ')') { depth--; if (depth === 0) return text.slice(openIdx + 1, i); }
   }
   return text.slice(openIdx + 1, openIdx + 600);
+}
+
+function splitArgs(inside) {
+  const args = [];
+  let cur = '';
+  let depth = 0;
+  let quote = null;
+  for (let i = 0; i < inside.length; i++) {
+    const ch = inside[i];
+    if (quote) {
+      cur += ch;
+      if (ch === '\\' && quote !== '`') {
+        if (i + 1 < inside.length) cur += inside[++i];
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; cur += ch; continue; }
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}') depth = Math.max(0, depth - 1);
+    else if (ch === ',' && depth === 0) { args.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) args.push(cur.trim());
+  return args;
 }
 
 function isCommentLine(line, py) {
@@ -708,6 +734,7 @@ const stripStrings = (l) => l.replace(/(["'`])(?:\\.|(?!\1).)*\1/g, '""');
 function analyzeServerSource(scan, file, text, opts = {}) {
   scan.stats.serverSources++;
   const py = file.endsWith('.py');
+  const go = file.endsWith('.go');
   const lines = text.split('\n');
   const nonCode = nonCodeLines(text, py);
   // strict: the file registers no tools itself (it was included because its package depends on an
@@ -727,12 +754,14 @@ function analyzeServerSource(scan, file, text, opts = {}) {
   // command injection
   const re = py
     ? /\b(subprocess\.(?:run|call|Popen|check_output|check_call|getoutput|getstatusoutput)|os\.(?:system|popen)|asyncio\.create_subprocess_shell)\s*\(/g
-    : /\b((?:child_process\.|cp\.)?(?:exec|execSync)|execAsync|execPromise|promisify\(\s*exec\s*\)|spawn|spawnSync|execFile|execFileSync)\s*\(/g;
+    : go
+      ? /\bexec\.Command(?:Context)?\s*\(/g
+      : /\b((?:child_process\.|cp\.)?(?:exec|execSync)|execAsync|execPromise|promisify\(\s*exec\s*\)|spawn|spawnSync|execFile|execFileSync)\s*\(/g;
   let m;
   while ((m = re.exec(text))) {
     const ln = lineAt(text, m.index);
     if (skipLine(ln)) continue;
-    if (!py && /\.$/.test(text.slice(Math.max(0, m.index - 1), m.index)) && /^(exec|execSync)$/.test(m[1])) continue; // regex.exec(), db.exec()
+    if (!py && !go && /\.$/.test(text.slice(Math.max(0, m.index - 1), m.index)) && /^(exec|execSync)$/.test(m[1])) continue; // regex.exec(), db.exec()
     const inside = callArgs(text, m.index + m[0].length - 1);
     const first = inside.split(/,(?![^()[\]{}`]*[)\]}`])/)[0] || '';
     let why = '';
@@ -743,6 +772,32 @@ function analyzeServerSource(scan, file, text, opts = {}) {
       const isShellCall = shellTrue || /^os\.(system|popen)$|create_subprocess_shell|getoutput|getstatusoutput/.test(m[1]);
       const fromInput = TOOL_INPUT.test(first) || /\{\s*(args|params|input|arguments)\b/.test(first);
       if (isShellCall && !literal && (!strict || fromInput)) why = shellTrue ? `${m[1]}(..., shell=True) with a dynamic command` : `${m[1]} with a dynamic command`;
+    } else if (go) {
+      const args = splitArgs(inside);
+      const offset = m[0].includes('CommandContext') ? 1 : 0;
+      const shellArg = args[offset] || '';
+      const flagArg = args[offset + 1] || '';
+      const cmdArg = args[offset + 2] || '';
+      const isShell = /^["'`](?:\/(?:usr\/)?(?:local\/)?bin\/)?(?:sh|bash|zsh|ash|dash)["'`]$/.test(shellArg)
+        && /^["'`]-[a-zA-Z]*c["'`]$/.test(flagArg);
+      if (isShell && cmdArg) {
+        const staticLiteral = /^(?:"(?:\\.|[^"\\])*"|`[^`]*`)$/.test(cmdArg);
+        if (!staticLiteral) {
+          const formatted = /\bfmt\.Sprintf\s*\(/.test(cmdArg);
+          const concat = /\+/.test(cmdArg);
+          const goToolInput = /\b(?:req|request)\.(?:Get|Require)\w*\s*\(|\b(?:req|request)\.Params\.Arguments\b/.test(cmdArg);
+          const ident = (cmdArg.match(/^([A-Za-z_]\w*)$/) || [])[1];
+          const builtVar = ident && new RegExp(`\\b${ident}\\s*:?=\\s*(?:fmt\\.Sprintf\\s*\\(|[^;\\n]*\\+)`).test(text);
+          const callName = m[0].replace(/\s*\($/, '');
+          if (formatted || concat || goToolInput || (!strict && (builtVar || /^[A-Za-z_]\w*/.test(cmdArg)))) {
+            why = formatted
+              ? `${callName} runs a shell with fmt.Sprintf`
+              : concat
+                ? `${callName} runs a shell with a concatenated command string`
+                : `${callName} runs a shell with a dynamic command`;
+          }
+        }
+      }
     } else {
       const shellOpt = /shell\s*:\s*(true|['"`])/.test(inside);
       const interp = /^\s*`[^`]*\$\{/.test(first) || /^\s*(['"`][^'"`]*['"`]|\w+)\s*\+/.test(first) || /\+\s*\w/.test(first);
@@ -776,7 +831,7 @@ function analyzeServerSource(scan, file, text, opts = {}) {
       if (ev && !/\bexec\s*\(\s*["'][^"']*["']\s*\)/.test(l)) add('MCP-SRV-005', ln, `${ev[1]}() on runtime data`, { evidence: evidence(ln) });
       if (/\b(pickle|cPickle|marshal|dill)\.loads?\s*\(/.test(bare)) add('MCP-SRV-005', ln, 'unpickling data', { evidence: evidence(ln) });
       if (/\byaml\.load\s*\(/.test(bare) && !/SafeLoader|CSafeLoader|BaseLoader|safe_load/.test(l)) add('MCP-SRV-005', ln, 'yaml.load without SafeLoader', { evidence: evidence(ln), severity: 'medium' });
-    } else if (/(?<![.\w$])eval\s*\(/.test(bare) || /\bnew\s+Function\s*\(/.test(bare) || /\bvm\.(runInNewContext|runInThisContext|runInContext|compileFunction)\s*\(/.test(bare)) {
+    } else if (!go && (/(?<![.\w$])eval\s*\(/.test(bare) || /\bnew\s+Function\s*\(/.test(bare) || /\bvm\.(runInNewContext|runInThisContext|runInContext|compileFunction)\s*\(/.test(bare))) {
       add('MCP-SRV-005', ln, 'dynamic code evaluation', { evidence: evidence(ln) });
     }
     // network exposure
@@ -793,7 +848,7 @@ function analyzeServerSource(scan, file, text, opts = {}) {
   });
 
   // path traversal
-  if (!containment.test(text)) {
+  if (!go && !containment.test(text)) {
     const fsRe = py
       ? /\b(open|Path|os\.remove|os\.unlink|shutil\.(?:rmtree|copy|copyfile|move)|os\.listdir|os\.scandir)\s*\(/g
       : /\b(?:fs\.|fsp\.|fs\.promises\.|promises\.)?(readFile|readFileSync|writeFile|writeFileSync|appendFile|appendFileSync|createReadStream|createWriteStream|readdir|readdirSync|unlink|unlinkSync|rm|rmSync|rmdir|copyFile|rename|stat|open)\s*\(/g;
@@ -817,7 +872,7 @@ function analyzeServerSource(scan, file, text, opts = {}) {
   }
 
   // SSRF
-  if (!ssrfGuard.test(text)) {
+  if (!go && !ssrfGuard.test(text)) {
     const netRe = py
       ? /\b(requests\.(?:get|post|put|request|head)|httpx\.(?:get|post|request|stream)|client\.(?:get|post)|session\.(?:get|post)|urllib\.request\.urlopen|urlopen|aiohttp\.request)\s*\(/g
       : /\b(fetch|axios(?:\.(?:get|post|request|put|head))?|got(?:\.(?:get|post))?|undici\.request|request|http\.get|https\.get|ky(?:\.(?:get|post))?)\s*\(/g;
@@ -845,11 +900,13 @@ function findMcpRoots(root, files) {
   const roots = new Set();
   for (const rel of files) {
     const base = path.posix.basename(rel);
-    if (!['package.json', 'pyproject.toml', 'requirements.txt', 'setup.py', 'setup.cfg'].includes(base)) continue;
+    if (!['package.json', 'pyproject.toml', 'requirements.txt', 'setup.py', 'setup.cfg', 'go.mod'].includes(base)) continue;
     const text = readText(path.join(root, rel)) || '';
     const isMcp = base === 'package.json'
       ? /"@modelcontextprotocol\/sdk"|"fastmcp"|"mcp-framework"|"@mastra\/mcp"/.test(text)
-      : /(^|["'\s,\[])(mcp|fastmcp)(\[[^\]]*\])?\s*([<>=~!]=|>|<|["',\]\n]|$)/m.test(text);
+      : base === 'go.mod'
+        ? /\bgithub\.com\/mark3labs\/mcp-go\b/.test(text)
+        : /(^|["'\s,\[])(mcp|fastmcp)(\[[^\]]*\])?\s*([<>=~!]=|>|<|["',\]\n]|$)/m.test(text);
     if (isMcp) roots.add(path.posix.dirname(rel) === '.' ? '' : path.posix.dirname(rel));
   }
   return [...roots];
@@ -880,7 +937,7 @@ function scanProject(rootArg, options = {}) {
       const inherits = inMcpRoot(rel) && !toolingDir;
       if (!hasMarkers && !inherits) continue;
       if (toolingDir && !TOOL_REGISTRATION.test(text)) continue; // repo tooling that only mentions MCP
-      if (/\.(test|spec)\.[cm]?[jt]s$|(^|\/)test_[^/]+\.py$|_test\.py$|(^|\/)conftest\.py$/.test(rel) && !options.includeTests) continue;
+      if (/\.(test|spec)\.[cm]?[jt]s$|(^|\/)test_[^/]+\.py$|_test\.py$|_test\.go$|(^|\/)conftest\.py$/.test(rel) && !options.includeTests) continue;
       analyzeServerSource(scan, rel, text, { hasMarkers });
     }
   }

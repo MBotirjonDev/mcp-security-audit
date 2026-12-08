@@ -85,7 +85,7 @@ module.exports = {
     cwe: 'CWE-78',
     guide: 'SERVERS.md#command-injection',
     message: 'The MCP server runs a shell command assembled with string interpolation or shell=True. Tool arguments are chosen by the model, and the model can be steered by any document, web page or issue it reads.',
-    fix: 'Use execFile/spawn (Node) or subprocess.run([...], shell=False) (Python) with an argument array, validate arguments against an allowlist, and put "--" before user-supplied paths.',
+    fix: 'Use execFile/spawn (Node), subprocess.run([...], shell=False) (Python), or exec.Command("bin", arg1, arg2) without sh -c (Go) with an argument array, validate arguments against an allowlist, and put "--" before user-supplied paths.',
   },
   'MCP-SRV-002': {
     title: 'Tool description contains instructions aimed at the model',
