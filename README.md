@@ -29,6 +29,9 @@ npx skills add https://github.com/MBotirjonDev/mcp-security-audit --skill mcp-se
 > audit the MCP and agent security of this repo
 > ```
 
+<p align="center"><img src="docs/demo.png" alt="Real scanner output: 34 leads on the deliberately vulnerable test fixtures, no leads on the clean project" width="100%"></p>
+<p align="center"><sub>Real output of <code>scan.cjs</code> on this repo's test fixtures (trimmed). The vulnerable sample project gives 34 leads; the clean one gives none.</sub></p>
+
 ## Why this exists
 
 A year ago a developer machine ran code you installed and prompts you typed. Today it also runs:
@@ -267,13 +270,18 @@ advisories are added as rules; PRs welcome.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). A new rule takes about 20 minutes.
 
-## Related
+## Part of a toolkit
 
-Part of a small family of security skills for AI coding agents by the same author:
-[flutter-audit-agent](https://github.com/MBotirjonDev/flutter-audit-agent) ·
-[supabase-rls-audit](https://github.com/MBotirjonDev/supabase-rls-audit) ·
-[telegram-miniapp-audit](https://github.com/MBotirjonDev/telegram-miniapp-audit) ·
-[flutter-release-checker](https://github.com/MBotirjonDev/flutter-release-checker)
+Five zero-dependency agent skills that share the same lead → validate → report workflow.
+They work well together on a typical Flutter + Supabase + Telegram stack, and on the AI agents you build it with.
+
+| Skill | What it covers |
+|---|---|
+| [Flutter Audit Agent](https://github.com/MBotirjonDev/flutter-audit-agent) | Security audit for Flutter & Dart apps: secrets, storage, TLS, WebViews, Firebase rules |
+| [Telegram Mini App Audit](https://github.com/MBotirjonDev/telegram-miniapp-audit) | Security audit for Telegram bots and Mini Apps: initData, bot tokens, webhooks, payments |
+| [Supabase RLS Audit](https://github.com/MBotirjonDev/supabase-rls-audit) | Row Level Security audit: open tables, weak policies, definer views and functions, storage |
+| [Flutter Release Checker](https://github.com/MBotirjonDev/flutter-release-checker) | Finds what gets Flutter apps rejected by Google Play and the App Store |
+| **[MCP Security Audit](https://github.com/MBotirjonDev/mcp-security-audit)** (you are here) | MCP servers and configs, agent rules files, prompt injection, agent permissions |
 
 ## License
 
