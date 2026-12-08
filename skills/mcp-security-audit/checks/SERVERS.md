@@ -1,7 +1,7 @@
 # MCP server source code
 
 For projects that **build** MCP servers (TypeScript/JavaScript with `@modelcontextprotocol/sdk`,
-Python with `mcp` / FastMCP). The threat model is unusual: tool arguments are written by a
+Python with `mcp` / FastMCP, or Go with `mcp-go`). The threat model is unusual: tool arguments are written by a
 model, and the model can be steered by anything it reads (issues, web pages, emails, PDFs, other
 tools' results). Treat every tool argument as attacker-controlled input from the internet.
 
@@ -19,6 +19,13 @@ execFile("git", ["log", "--oneline", "--", branch]);
 subprocess.check_output(f"ping -c 1 {host}", shell=True)
 # good
 subprocess.run(["ping", "-c", "1", "--", host], check=True, capture_output=True)
+```
+
+```go
+// bad
+exec.Command("sh", "-c", fmt.Sprintf("ping -c 1 %s", host))
+// good
+exec.Command("ping", "-c", "1", "--", host)
 ```
 
 Also check argument injection without a shell: a value starting with `-` (`--upload-pack=…`,
