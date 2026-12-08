@@ -1,5 +1,5 @@
-name: 'MCP Security Audit'
-description: 'Zero-dependency scan of MCP configs, MCP server code, agent rules files (hidden Unicode, prompt injection) and agent permissions/hooks.'
+name: 'MCP and Agent Security Scanner'
+description: 'Scan MCP configs, MCP server code, agent rules files and agent permissions for prompt injection and risky settings.'
 author: 'MBotirjonDev'
 branding:
   icon: 'shield'

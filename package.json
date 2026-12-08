@@ -1,6 +1,6 @@
 {
   "name": "mcp-security-audit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Security audit skill for AI coding agents and a zero-dependency scanner for MCP servers, MCP configs, agent rules files (CLAUDE.md, AGENTS.md, .cursorrules, SKILL.md) and agent permissions.",
   "private": true,
   "license": "MIT",
