@@ -4,8 +4,9 @@
  * mcp-security-audit scanner. Zero dependencies, Node >= 18.
  *
  * Finds security leads in everything an AI coding agent loads or runs from a project:
- *   - MCP client configs   (.mcp.json, .cursor/mcp.json, .vscode/mcp.json, claude_desktop_config.json,
- *                           ~/.claude.json, .gemini/settings.json, .codex/config.toml …)
+ *   - MCP client configs   (.mcp.json, .cursor/mcp.json, .vscode/mcp.json, .zed/settings.json,
+ *                           claude_desktop_config.json, ~/.claude.json, ~/.config/zed/settings.json,
+ *                           .gemini/settings.json, .codex/config.toml …)
  *   - MCP server source    (TypeScript/JavaScript/Python servers built on the MCP SDKs / FastMCP)
  *   - instruction files    (CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules, .cursor/rules, SKILL.md,
  *                           copilot-instructions.md, .windsurfrules, .clinerules, commands, agents)
@@ -202,6 +203,7 @@ function classify(rel) {
   if (/(^|\/)\.(cursor|vscode|gemini|roo|kiro|amazonq|windsurf|continue)\/[^/]*mcp[^/]*\.json$/i.test(rel)) kinds.push('config');
   if (/(^|\/)\.(gemini|qwen)\/settings\.json$/.test(rel)) kinds.push('config');
   if (/(^|\/)\.vscode\/settings\.json$/.test(rel)) kinds.push('config');
+  if (/(^|\/)\.zed\/settings\.json$/i.test(rel)) kinds.push('config');
   if (/(^|\/)\.codex\/config\.toml$/.test(rel)) kinds.push('codex');
   if (/(^|\/)\.claude\/settings(\.local)?\.json$/.test(rel)) kinds.push('settings');
   if (INSTRUCTION_BASENAMES.has(base)) kinds.push('instructions');
@@ -240,6 +242,7 @@ function userConfigPaths() {
     ['~/.claude.json', path.join(home, '.claude.json'), 'config'],
     ['~/.claude/settings.json', path.join(home, '.claude', 'settings.json'), 'settings'],
     ['~/.cursor/mcp.json', path.join(home, '.cursor', 'mcp.json'), 'config'],
+    ['~/.config/zed/settings.json', path.join(home, '.config', 'zed', 'settings.json'), 'config'],
     ['~/.codeium/windsurf/mcp_config.json', path.join(home, '.codeium', 'windsurf', 'mcp_config.json'), 'config'],
     ['~/.gemini/settings.json', path.join(home, '.gemini', 'settings.json'), 'config'],
     ['~/.codex/config.toml', path.join(home, '.codex', 'config.toml'), 'codex'],

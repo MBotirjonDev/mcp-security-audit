@@ -1,7 +1,8 @@
 # MCP client configuration
 
 Where to look: `.mcp.json` (Claude Code, project scope), `~/.claude.json` (user and local scope,
-under `mcpServers` and `projects.<path>.mcpServers`), `.cursor/mcp.json` and `~/.cursor/mcp.json`,
+under `mcpServers` and `projects.<path>.mcpServers`), `.zed/settings.json` and `~/.config/zed/settings.json`
+(`context_servers`), `.cursor/mcp.json` and `~/.cursor/mcp.json`,
 `.vscode/mcp.json` (`servers` + `inputs`), `claude_desktop_config.json`, `~/.codeium/windsurf/mcp_config.json`,
 `.gemini/settings.json`, `~/.codex/config.toml` (`[mcp_servers.<name>]`), Cline/Roo `mcp_settings.json`.
 

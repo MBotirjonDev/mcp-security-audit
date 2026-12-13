@@ -182,7 +182,7 @@ GitHub code scanning.
 
 | Rule | What it looks for | Severity hint |
 |---|---|---|
-| **MCP configs** | `.mcp.json`, `~/.claude.json`, Cursor, VS Code, Claude Desktop, Windsurf, Gemini CLI, Codex, Cline | |
+| **MCP configs** | `.mcp.json`, `~/.claude.json`, Zed, Cursor, VS Code, Claude Desktop, Windsurf, Gemini CLI, Codex, Cline | |
 | `MCP-CFG-001` | Literal API key or token in `env`, `headers`, `args` or URL (GitHub, Anthropic, OpenAI, AWS, Slack, Stripe, Supabase, JWT …) | critical |
 | `MCP-CFG-002` | Server package or image not pinned (`npx -y pkg`, `@latest`, `uvx pkg`, image without digest) | medium |
 | `MCP-CFG-003` | Remote server over plain `http://` | high |
