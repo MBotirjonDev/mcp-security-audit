@@ -172,6 +172,17 @@ test('mcp-remote: vulnerable versions flagged, 0.1.16+ not', () => {
   assert.match(leads[0].message, /"old"/);
 });
 
+test('Zed project settings: context_servers are scanned', () => {
+  const dir = path.join(tmp, 'zed_project');
+  write(dir, '.zed/settings.json', JSON.stringify({ context_servers: {
+    local: { command: 'npx', args: ['-y', 'example-mcp-server'] },
+  } }));
+  const r = scanProject(dir);
+  assert.strictEqual(r.stats.configs, 1);
+  assert.strictEqual(r.stats.servers, 1);
+  assert.ok(r.leads.some((l) => l.rule === 'MCP-CFG-002' && l.file === '.zed/settings.json'));
+});
+
 test('Windows cmd /c npx launcher is not a shell lead but is still pinned-checked', () => {
   const dir = path.join(tmp, 'win');
   write(dir, '.mcp.json', JSON.stringify({ mcpServers: { pw: { command: 'cmd', args: ['/c', 'npx', '-y', '@playwright/mcp'] } } }));
@@ -184,17 +195,23 @@ test('~/.claude.json per-project servers and --user-config', () => {
   const home = path.join(tmp, 'home');
   write(home, '.claude.json', JSON.stringify({ projects: { '/work/app': { mcpServers: { db: { command: 'npx', args: ['-y', 'some-db-mcp'] } } } } }));
   write(home, '.cursor/mcp.json', JSON.stringify({ mcpServers: { files: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem@2025.7.1', '~'] } } }));
+  write(home, '.config/zed/settings.json', JSON.stringify({ context_servers: { zed: { command: 'npx', args: ['-y', 'zed-mcp-server'] } } }));
   const empty = path.join(tmp, 'empty_project');
   fs.mkdirSync(empty, { recursive: true });
   const saved = process.env.HOME;
+  const savedUserProfile = process.env.USERPROFILE;
   process.env.HOME = home;
+  process.env.USERPROFILE = home;
   try {
     const r = scanProject(empty, { userConfig: true });
     const files = new Set(r.leads.map((l) => l.file));
-    assert.ok(files.has('~/.claude.json') && files.has('~/.cursor/mcp.json'), [...files].join(', '));
+    assert.ok(files.has('~/.claude.json') && files.has('~/.cursor/mcp.json') && files.has('~/.config/zed/settings.json'), [...files].join(', '));
     assert.ok(r.leads.some((l) => l.rule === 'MCP-CFG-002' && /project \/work\/app/.test(l.message)));
     assert.ok(r.leads.some((l) => l.rule === 'MCP-CFG-006'));
-  } finally { process.env.HOME = saved; }
+  } finally {
+    process.env.HOME = saved;
+    process.env.USERPROFILE = savedUserProfile;
+  }
 });
 
 test('the skill does not flag itself when installed into a project', () => {

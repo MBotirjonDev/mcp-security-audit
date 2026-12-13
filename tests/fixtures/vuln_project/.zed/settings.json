@@ -1,0 +1,8 @@
+{
+  "context_servers": {
+    "zed-example": {
+      "command": "npx",
+      "args": ["-y", "example-mcp-server"]
+    }
+  }
+}
